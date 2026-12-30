@@ -1,38 +1,57 @@
-name: Build Sheas-Cealer
 
-# 允许你手动在 Actions 页面触发这个编译流程
+name: Build Sheas-Cealer Latest
+
 on:
   workflow_dispatch:
 
 jobs:
   build:
-    # 因为项目是WPF应用，必须在Windows环境下编译
     runs-on: windows-latest
 
     steps:
-      # 1. 检出你的仓库代码
-      - name: Checkout code
+      # 下载最新主项目源码
+      - name: Checkout Sheas-Cealer
         uses: actions/checkout@v4
+        with:
+          path: Sheas-Cealer
 
-      # 2. 设置 .NET 8 SDK
-      - name: Setup .NET
+      # 下载依赖项目
+      - name: Checkout Sheas-Core
+        uses: actions/checkout@v4
+        with:
+          repository: SpaceTimee/Sheas-Core
+          path: Sheas-Core
+
+      - name: Checkout Ona-Core
+        uses: actions/checkout@v4
+        with:
+          repository: SpaceTimee/Ona-Core
+          path: Ona-Core
+
+      # 安装 .NET 8 和 .NET 10 SDK
+      - name: Setup .NET SDK
         uses: actions/setup-dotnet@v4
         with:
-          dotnet-version: '8.0.x'
+          dotnet-version: |
+            8.0.x
+            10.0.x
 
-      # 3. 还原 NuGet 依赖包
-      - name: Restore dependencies
-        run: dotnet restore
+      # 还原 NuGet 依赖
+      - name: Restore
+        run: dotnet restore Sheas-Cealer/Sheas-Cealer.sln
 
-      # 4. 编译项目 (Release 模式)
-      - name: Build
-        run: dotnet build --no-restore -c Release
+      # 编译整个解决方案
+      - name: Build Release
+        run: >
+          dotnet build Sheas-Cealer/Sheas-Cealer.sln
+          --configuration Release
+          --no-restore
 
-      # 5. 将编译好的文件上传为可下载的 Artifact (成品)
-      - name: Upload artifact
+      # 上传编译产物
+      - name: Upload Artifact
         uses: actions/upload-artifact@v4
         with:
-          # 你可以自定义成品包的名字
-          name: Sheas-Cealer-Release
-          # 这里是编译输出文件的路径，通常 WPF 项目默认在 bin/Release 目录下
-          path: bin/Release/
+          name: Sheas-Cealer-Latest-Windows
+          path: Sheas-Cealer/bin/Release/net10.0-windows10.0.26100.0/
+          if-no-files-found: error
+          retention-days: 7
