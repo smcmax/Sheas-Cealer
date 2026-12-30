@@ -1,5 +1,5 @@
 
-name: Build Sheas-Cealer Latest
+name: Build Sheas-Cealer
 
 on:
   workflow_dispatch:
@@ -12,36 +12,31 @@ jobs:
     runs-on: windows-latest
 
     steps:
-      # 下载最新主项目源码
       - name: Checkout Sheas-Cealer
         uses: actions/checkout@v4
-        with:
-          path: Sheas-Cealer
 
-      # 安装 .NET 8 和 .NET 10 SDK
-      - name: Setup .NET SDK
+      - name: Setup .NET 10
         uses: actions/setup-dotnet@v4
         with:
-          dotnet-version: |
-            8.0.x
-            10.0.x
+          dotnet-version: '10.0.x'
 
-      # 还原 NuGet 依赖
-      - name: Restore
-        run: dotnet restore Sheas-Cealer/Sheas-Cealer.sln
+      - name: Download dependencies
+        shell: pwsh
+        run: |
+          git clone https://github.com/SpaceTimee/Sheas-Core.git "$env:GITHUB_WORKSPACE\..\Sheas-Core"
+          git clone https://github.com/SpaceTimee/Ona-Core.git "$env:GITHUB_WORKSPACE\..\Ona-Core"
 
-      # 编译整个解决方案
-      - name: Build Release
-        run: >
-          dotnet build Sheas-Cealer/Sheas-Cealer.sln
-          --configuration Release
-          --no-restore
+      - name: Restore dependencies
+        run: dotnet restore .\Sheas-Cealer.sln
 
-      # 上传编译产物
-      - name: Upload Artifact
+      - name: Build
+        run: dotnet build .\Sheas-Cealer.sln --configuration Release --no-restore
+
+      - name: Upload build files
         uses: actions/upload-artifact@v4
         with:
-          name: Sheas-Cealer-Latest-Windows
-          path: Sheas-Cealer/bin/Release/net10.0-windows10.0.26100.0/
+          name: Sheas-Cealer-Windows
+          path: |
+            bin/Release/net10.0-windows10.0.26100.0/
           if-no-files-found: error
           retention-days: 7
