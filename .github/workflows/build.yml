@@ -3,6 +3,9 @@ name: Build Sheas-Cealer Latest
 
 on:
   workflow_dispatch:
+  push:
+    branches:
+      - master
 
 jobs:
   build:
