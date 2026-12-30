@@ -9,12 +9,12 @@ jobs:
 
     steps:
       - name: Checkout
-        uses: actions/checkout@v4
+        uses: actions/checkout@v5
 
-      - name: Setup .NET 8
-        uses: actions/setup-dotnet@v4
+      - name: Setup .NET 10
+        uses: actions/setup-dotnet@v5
         with:
-          dotnet-version: '8.0.x'
+          dotnet-version: '10.0.x'
 
       # 下载官方 Release 的 zip 包，从中提取 Sheas-Core.dll 和 Ona-Core.dll
       - name: Download official release for DLLs
@@ -82,7 +82,7 @@ jobs:
         run: dotnet build Sheas-Cealer.csproj --no-restore -c Release
 
       - name: Upload artifact
-        uses: actions/upload-artifact@v4
+        uses: actions/upload-artifact@v5
         with:
           name: Sheas-Cealer-Release
           # 根据实际输出目录调整；WPF 项目通常在这里
