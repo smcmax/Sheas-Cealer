@@ -18,19 +18,6 @@ jobs:
         with:
           path: Sheas-Cealer
 
-      # 下载依赖项目
-      - name: Checkout Sheas-Core
-        uses: actions/checkout@v4
-        with:
-          repository: SpaceTimee/Sheas-Core
-          path: Sheas-Core
-
-      - name: Checkout Ona-Core
-        uses: actions/checkout@v4
-        with:
-          repository: SpaceTimee/Ona-Core
-          path: Ona-Core
-
       # 安装 .NET 8 和 .NET 10 SDK
       - name: Setup .NET SDK
         uses: actions/setup-dotnet@v4
