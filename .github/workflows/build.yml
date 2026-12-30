@@ -1,38 +1,91 @@
 name: Build Sheas-Cealer
 
-# 允许你手动在 Actions 页面触发这个编译流程
 on:
   workflow_dispatch:
 
 jobs:
   build:
-    # 因为项目是WPF应用，必须在Windows环境下编译
     runs-on: windows-latest
 
     steps:
-      # 1. 检出你的仓库代码
-      - name: Checkout code
+      - name: Checkout
         uses: actions/checkout@v4
 
-      # 2. 设置 .NET 8 SDK
-      - name: Setup .NET
+      - name: Setup .NET 8
         uses: actions/setup-dotnet@v4
         with:
           dotnet-version: '8.0.x'
 
-      # 3. 还原 NuGet 依赖包
-      - name: Restore dependencies
+      # 下载官方 Release 的 zip 包，从中提取 Sheas-Core.dll 和 Ona-Core.dll
+      - name: Download official release for DLLs
+        shell: pwsh
+        run: |
+          $releaseUrl = "https://github.com/SpaceTimee/Sheas-Cealer/releases/download/1.1.4/Sheas-Cealer-Zip-1.1.4.zip"
+          $zipPath = "${{ runner.temp }}\Sheas-Cealer-Zip-1.1.4.zip"
+          Invoke-WebRequest -Uri $releaseUrl -OutFile $zipPath
+          Expand-Archive -Path $zipPath -DestinationPath "${{ runner.temp }}\Sheas-Cealer-Release" -Force
+
+          # 在解压目录中查找 DLL
+          $coreDll = Get-ChildItem -Path "${{ runner.temp }}\Sheas-Cealer-Release" -Filter "Sheas-Core.dll" -Recurse | Select-Object -First 1
+          $onaDll  = Get-ChildItem -Path "${{ runner.temp }}\Sheas-Cealer-Release" -Filter "Ona-Core.dll"  -Recurse | Select-Object -First 1
+
+          if (-not $coreDll -or -not $onaDll) {
+              Write-Error "找不到 Sheas-Core.dll 或 Ona-Core.dll，Release 资产结构可能已变化"
+              exit 1
+          }
+
+          # 复制到项目根目录下的 libs 文件夹，方便后续引用
+          New-Item -ItemType Directory -Path "libs" -Force | Out-Null
+          Copy-Item $coreDll.FullName "libs\Sheas-Core.dll" -Force
+          Copy-Item $onaDll.FullName  "libs\Ona-Core.dll"  -Force
+
+      # 移除 .csproj 中指向不存在项目的 ProjectReference，改为引用提取出来的 DLL
+      - name: Patch csproj references
+        shell: pwsh
+        run: |
+          $csproj = Get-ChildItem -Filter "Sheas-Cealer.csproj" -Recurse | Select-Object -First 1
+          if (-not $csproj) {
+              Write-Error "找不到 Sheas-Cealer.csproj"
+              exit 1
+          }
+
+          [xml]$xml = Get-Content $csproj.FullName
+
+          # 移除所有指向 Sheas-Core / Ona-Core 的 ProjectReference
+          $toRemove = $xml.Project.ItemGroup.ProjectReference | Where-Object {
+              $_.Include -match "Sheas-Core|Ona-Core"
+          }
+          foreach ($ref in $toRemove) {
+              $ref.ParentNode.RemoveChild($ref) | Out-Null
+          }
+
+          # 添加对 DLL 的 Reference
+          $itemGroup = $xml.CreateElement("ItemGroup")
+          foreach ($dllName in @("Sheas-Core", "Ona-Core")) {
+              $ref = $xml.CreateElement("Reference")
+              $ref.SetAttribute("Include", $dllName)
+              $hint = $xml.CreateElement("HintPath")
+              $hint.InnerText = "libs\$dllName.dll"
+              $ref.AppendChild($hint) | Out-Null
+              $itemGroup.AppendChild($ref) | Out-Null
+          }
+          $xml.Project.AppendChild($itemGroup) | Out-Null
+
+          $xml.Save($csproj.FullName)
+          Write-Host "已修补 $($csproj.FullName)"
+
+      # 关键：直接指定 csproj，不要用 dotnet restore / build 去碰 .sln
+      - name: Restore
         run: dotnet restore Sheas-Cealer.csproj
 
-      # 4. 编译项目 (Release 模式)
       - name: Build
         run: dotnet build Sheas-Cealer.csproj --no-restore -c Release
 
-      # 5. 将编译好的文件上传为可下载的 Artifact (成品)
       - name: Upload artifact
         uses: actions/upload-artifact@v4
         with:
-          # 你可以自定义成品包的名字
           name: Sheas-Cealer-Release
-          # 这里是编译输出文件的路径，通常 WPF 项目默认在 bin/Release 目录下
-          path: bin/Release/
+          # 根据实际输出目录调整；WPF 项目通常在这里
+          path: |
+            **/bin/Release/
+            !**/obj/
