@@ -1,42 +1,38 @@
-
 name: Build Sheas-Cealer
 
+# 允许你手动在 Actions 页面触发这个编译流程
 on:
   workflow_dispatch:
-  push:
-    branches:
-      - master
 
 jobs:
   build:
+    # 因为项目是WPF应用，必须在Windows环境下编译
     runs-on: windows-latest
 
     steps:
-      - name: Checkout Sheas-Cealer
+      # 1. 检出你的仓库代码
+      - name: Checkout code
         uses: actions/checkout@v4
 
-      - name: Setup .NET 10
+      # 2. 设置 .NET 8 SDK
+      - name: Setup .NET
         uses: actions/setup-dotnet@v4
         with:
-          dotnet-version: '10.0.x'
+          dotnet-version: '8.0.x'
 
-      - name: Download dependencies
-        shell: pwsh
-        run: |
-          git clone https://github.com/SpaceTimee/Sheas-Core.git "$env:GITHUB_WORKSPACE\..\Sheas-Core"
-          git clone https://github.com/SpaceTimee/Ona-Core.git "$env:GITHUB_WORKSPACE\..\Ona-Core"
-
+      # 3. 还原 NuGet 依赖包
       - name: Restore dependencies
-        run: dotnet restore .\Sheas-Cealer.sln
+        run: dotnet restore Sheas-Cealer.csproj
 
+      # 4. 编译项目 (Release 模式)
       - name: Build
-        run: dotnet build .\Sheas-Cealer.sln --configuration Release --no-restore
+        run: dotnet build Sheas-Cealer.csproj --no-restore -c Release
 
-      - name: Upload build files
+      # 5. 将编译好的文件上传为可下载的 Artifact (成品)
+      - name: Upload artifact
         uses: actions/upload-artifact@v4
         with:
-          name: Sheas-Cealer-Windows
-          path: |
-            bin/Release/net10.0-windows10.0.26100.0/
-          if-no-files-found: error
-          retention-days: 7
+          # 你可以自定义成品包的名字
+          name: Sheas-Cealer-Release
+          # 这里是编译输出文件的路径，通常 WPF 项目默认在 bin/Release 目录下
+          path: bin/Release/
